@@ -67,11 +67,24 @@ test('saving the pools while the miner is stopped keeps it stopped', async ({ j 
   await j.step('sign in', () => j.signIn());
   await j.step('open Settings → Pools', () => P.openPools(j));
 
+  // The worker field is read-only while solo is on. A device left mining solo (the
+  // round restores it afterwards) is first moved to the pool in a save of its own:
+  // leaving solo stops ckpool and says so, which is not what this journey is about.
+  // A device set up for solo only has no pool behind it ("Pool URL is required"):
+  // pick the fixture pool, as a user switching to pooled mining would.
+  if (await P.soloInput(j.page).isChecked().catch(() => false)) {
+    await j.step('solo is on: move the device to the pool first, in its own save', async () => {
+      await P.setSolo(j, false);
+      if (!(await P.urlInput(j.page).inputValue().catch(() => ''))) {
+        await P.presetSelect(j.page).selectOption({ label: j.cfg.poolOption });
+      }
+      await P.saveAndWait(j);
+      await P.openPools(j);
+    });
+  }
+
   let worker;
   await j.step('change the worker to the other fixture worker', async () => {
-    // The worker field is read-only while solo is on: a device left mining solo
-    // (the round restores it afterwards) has to be put on the pool first.
-    await P.setSolo(j, false);
     worker = (await P.userInput(j.page).inputValue()) === testWorker ? alt : testWorker;
     await P.userInput(j.page).fill(worker);
     await j.shot('worker-changed');
