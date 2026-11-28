@@ -1,15 +1,20 @@
 const { sshExec } = require('./ssh');
 
-// The runtime the units run on (2.2 and later) is the first choice: it is the very
-// node the API runs, and it is at a fixed path. 2.1.x devices have only nvm, whose
-// node is outside the PATH of a non-interactive ssh shell, so `node` alone is
-// "command not found" there however well it works when you log in: those fall back
-// to PATH, then to the nvm glob. Resolved once, by asking the device, instead of
-// hardcoding a version that changes.
+// The node the API unit runs is the first choice: it is the one whose ABI the
+// installed node_modules were built for. A device moved from 2.2 back to 2.1.x keeps
+// the 2.2 runtime on disk (untracked), and Node 26 cannot load 2.1.x's
+// jsonwebtoken (SlowBuffer is gone), so "the runtime exists" is not enough. Then
+// the 2.2 runtime at its fixed path; then PATH, then the nvm glob (on 2.1.x nvm's
+// node is outside the PATH of a non-interactive ssh shell). Resolved once, by
+// asking the device, instead of hardcoding a version that changes.
 const RUNTIME_NODE = '/opt/apolloapi/backend/runtime/node/bin/node';
 const NVM_NODE_GLOB = '/usr/local/nvm/versions/node/*/bin/node';
-const nodeLookupCommand = ({ runtime = RUNTIME_NODE, nvmGlob = NVM_NODE_GLOB } = {}) =>
-  `if [ -x ${runtime} ]; then echo ${runtime}; ` +
+const UNIT_EXECSTART = 'systemctl show -p ExecStart --value apollo-api 2>/dev/null';
+const nodeLookupCommand = ({ runtime = RUNTIME_NODE, nvmGlob = NVM_NODE_GLOB, unitExecStart = UNIT_EXECSTART } = {}) =>
+  `u=$(${unitExecStart} | sed -n 's/^{ path=\\([^ ;]*\\).*/\\1/p'); ` +
+  `case "$u" in */node) ;; *) u= ;; esac; ` +
+  `if [ -n "$u" ] && [ -x "$u" ]; then echo "$u"; ` +
+  `elif [ -x ${runtime} ]; then echo ${runtime}; ` +
   `else command -v node || ls -d ${nvmGlob} 2>/dev/null | tail -1; fi`;
 
 let cachedNode = null;
