@@ -262,13 +262,13 @@ const sessionDevice = async (ssh) =>
 const timezone = (ssh) => ssh('timedatectl show -p Timezone --value');
 
 // Does the Linux user `futurebit` have this password? The password travels on
-// stdin only. python3's crypt handles yescrypt, the Debian default that openssl
-// cannot compute.
+// stdin only. Perl's crypt() is libcrypt's, so it handles yescrypt, the Debian
+// default that openssl cannot compute; python3's crypt module was removed in 3.13,
+// which newer images ship.
 const linuxPasswordMatches = async (ssh, password) =>
   (await ssh(
-    'sudo python3 -c "import crypt,subprocess,sys; ' +
-    "h=subprocess.check_output(['getent','shadow','futurebit'],text=True).split(':')[1]; " +
-    "pw=sys.stdin.readline().rstrip('\\n'); print('MATCH' if crypt.crypt(pw,h)==h else 'NO')\"",
+    "sudo perl -e 'chomp(my $pw = <STDIN>); my $h = (split /:/, qx(getent shadow futurebit))[1]; " +
+    'print crypt($pw, $h) eq $h ? "MATCH" : "NO"\'',
     { input: `${password}\n` }
   )) === 'MATCH';
 

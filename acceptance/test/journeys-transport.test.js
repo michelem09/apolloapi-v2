@@ -137,7 +137,7 @@ const world = ({ apiStopWorks = true, lanUp = true } = {}) => {
     if (/sudo systemctl stop apollo-miner/.test(cmd)) { w.stop(); return ''; }
     if (/journalctl/.test(cmd)) return w.journal.join('\n');
     if (/date \+%s/.test(cmd)) return '1000';
-    if (/python3/.test(cmd)) return w.linuxPw === 'orig' ? 'MATCH' : 'NO';
+    if (/getent shadow/.test(cmd)) return w.linuxPw === 'orig' ? 'MATCH' : 'NO';
     if (/timedatectl/.test(cmd)) return 'UTC';
     return '';
   };
