@@ -69,6 +69,9 @@ test('saving the pools while the miner is stopped keeps it stopped', async ({ j 
 
   let worker;
   await j.step('change the worker to the other fixture worker', async () => {
+    // The worker field is read-only while solo is on: a device left mining solo
+    // (the round restores it afterwards) has to be put on the pool first.
+    await P.setSolo(j, false);
     worker = (await P.userInput(j.page).inputValue()) === testWorker ? alt : testWorker;
     await P.userInput(j.page).fill(worker);
     await j.shot('worker-changed');

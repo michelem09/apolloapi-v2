@@ -10,11 +10,24 @@ const { waitUnit } = require('../common');
 // then the UI is asked whether it shows the same.
 test('solo mining with an address', async ({ j }) => {
   if (j.kind === 'solo-node') j.skip('a Solo Node mines solo by construction; its page is not this one');
-  const { soloAddress, mineDwellMs } = j.cfg;
+  const { soloAddress, soloAddressAlt, mineDwellMs } = j.cfg;
 
   await j.step('sign in', () => j.signIn());
   await j.step('open Settings → Pools', () => P.openPools(j));
   await j.shot('pools-before');
+
+  // A device already mining solo to this address offers no save bar for it: move it
+  // to the second address first, so the journey's own save is a real one (the round
+  // puts the original settings back at the end).
+  const alreadyThere = (await P.soloInput(j.page).isChecked().catch(() => false))
+    && (await P.walletInput(j.page).inputValue().catch(() => '')) === soloAddress;
+  if (alreadyThere) {
+    await j.step('solo already mines to the address: move it elsewhere first', async () => {
+      await P.walletInput(j.page).fill(soloAddressAlt);
+      await P.saveAndWait(j);
+      await P.openPools(j);
+    });
+  }
 
   await j.step('switch solo on and enter the address', async () => {
     await P.setSolo(j, true);
